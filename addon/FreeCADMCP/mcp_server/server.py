@@ -32,6 +32,7 @@ import copy
 import json
 import os
 import queue
+import sys
 import threading
 import time
 import uuid
@@ -534,6 +535,11 @@ class _OpContext:
         third-party view that rejects the call must not fail the mutation
         that already committed.
         """
+
+        # Framing pumps a nested Qt event loop, which can crash macOS Cocoa
+        # accessibility callbacks. Let the normal event loop redraw the edit.
+        if sys.platform == "darwin":
+            return
 
         live = [obj for obj in targets if obj is not None]
         if not live:

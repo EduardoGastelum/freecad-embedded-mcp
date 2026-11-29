@@ -559,7 +559,8 @@ def test_tools_list_returns_registered_tools():
     assert result["cacheScope"] == "private"
 
 
-def test_reveal_never_raises_when_the_gui_is_unavailable():
+@pytest.mark.parametrize(("platform", "lookups"), [("darwin", []), ("linux", ["Missing"])])
+def test_reveal_without_a_gui_document(monkeypatch, platform, lookups):
     server = make_server()
     op = server_module._Operation(
         op_id="op",
@@ -571,9 +572,15 @@ def test_reveal_never_raises_when_the_gui_is_unavailable():
         deadline_s=60.0,
     )
     ctx = server_module._OpContext(server, operation=op, approved_target=None)
+    looked_up = []
+    monkeypatch.setattr(server_module, "sys", types.SimpleNamespace(platform=platform))
+    monkeypatch.setitem(sys.modules, "mcp_server.tools.view", types.ModuleType("view"))
+    monkeypatch.setattr(server_module.FreeCADGui, "ActiveDocument", None, raising=False)
+    monkeypatch.setattr(server_module.FreeCADGui, "getDocument", looked_up.append)
 
-    # No such document: the reveal is a no-op rather than a mutation failure.
+    # macOS skips automatic framing before touching the GUI.
     ctx.reveal_objects(types.SimpleNamespace(Name="Missing"), [object()])
+    assert looked_up == lookups
 
 
 def test_apply_settings_toggles_run_script_without_restart():
